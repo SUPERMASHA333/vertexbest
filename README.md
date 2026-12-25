@@ -1,51 +1,32 @@
-# Vertexbest: CS:GO GOTV technical probe
+# Vertexbest — локальный режиссёр сцен для оригинальной CS:GO
 
-This is **stage 1 only**, not a scene editor or a bot controller. It tests whether the installed **original CS:GO (Source 1)** can record a local human and two bots into a playable GOTV demo. CS2 is not supported. A lost original match cannot be reconstructed; future scenes are staged.
+> Сейчас работает только **управление локальным сервером, двумя обычными ботами и записью новой GOTV-демки**. Это ещё не реализует сценарии, отключение ИИ, синхронное повторение ролей, позы или скины. Сцена является постановочной реконструкцией, а не восстановлением исходного матча. CS2 и демки CS2 не поддерживаются.
 
-## Prerequisites
+## Запуск приложения
 
-- Original CS:GO (Steam's legacy branch), with its `csgo/cfg/` folder and the selected map available in game. Use the same installed build for client and any future server module.
-- Python 3.9+ and access to the game's developer console (`-console` launch option).
-- A local game on the same machine. No public server or SourceMod/Bot Mimic required.
+**Windows:** установите Python 3.9+ (с отметкой «Add Python to PATH»), скачайте/распакуйте репозиторий и дважды нажмите `start.bat`.
 
-## Try it
+**Linux:** установите Python 3.9+ и выполните `./start.sh` в папке репозитория.
 
-```sh
-python probe.py prepare --csgo-dir "/path/to/Counter-Strike Global Offensive/csgo" --project scene.json
-```
+Приложение открывает локальную страницу `http://127.0.0.1:8765` в браузере. Если окно само не открылось, откройте этот адрес вручную. Приложение не публикуется в интернете и не требует SourceMod/Bot Mimic. Для закрытия приложения нажмите Ctrl+C в открытом терминале. Кнопка «Остановить сервер» завершает только сервер, который приложение запустило само.
 
-On Windows, use e.g. `py -3 probe.py prepare --csgo-dir "C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\csgo" --project scene.json` if that is your actual install path. This installs three `vertexbest_probe_*.cfg` files in the game's `csgo/cfg` and saves a **separate** `scene.json`; it refuses to overwrite changed files. Optional `--map` and `--demo` accept only letters, numbers and underscores.
+### Что должно быть установлено отдельно
 
-Open **original CS:GO** and run the printed commands in its developer console **in order**, one line at a time:
+1. **Оригинальная CS:GO** в Steam: отдельная игра 4465480 либо игра 730 с выбранной веткой `csgo_legacy` (обычная 730 запускает **CS2**). Выберите тот же вариант в интерфейсе.
+2. **CS:GO Dedicated Server** на том же компьютере: SteamCMD, `force_install_dir <путь>`, `login anonymous`, `app_update 740 validate`, `quit` (официальная [инструкция Valve](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive/Dedicated_Servers)). Укажите корневую папку сервера, где лежит `srcds.exe` на Windows либо `srcds_run` на Linux. Если `csgo/steam.inf` содержит App ID, отличный от выбранного клиента, приложение остановит запуск с объяснением ошибки: их нужно согласовать по конкретной сборке. Не подключайте сервер к публичной сети: приложение использует `127.0.0.1`, `sv_lan 1` и случайный пароль RCON в памяти.
 
-```text
-exec vertexbest_probe_setup
-map de_dust2
-```
+### Съёмка
 
-`tv_enable 1` must run **before** loading the map. Join a team, then:
+1. Укажите папку сервера, путь к **отдельному файлу проекта** `.json` вне папки сервера, карту и имя новой демки. Сохраните проект; для повторного открытия укажите тот же путь и нажмите «Открыть проект». Не выбирайте имя уже существующего `.dem`: приложение не перезапишет его.
+2. Нажмите «Запустить локальный сервер» и дождитесь статуса «Сервер готов». GOTV включается **до загрузки карты**.
+3. Нажмите «Открыть CS:GO через Steam», в клиенте откройте консоль и выполните `connect 127.0.0.1:27015`, затем вступите в команду.
+4. Нажмите «Добавить 2 ботов и начать запись», сыграйте сцену и нажмите «Остановить запись».
+5. Нажмите «Проверить .dem». Она находится в папке сервера `csgo/`. Проверка заголовка не доказывает, что сохранена GOTV или нужные POV. Откройте её в **том же клиенте CS:GO** через `playdemo <имя>` и проверьте ракурсы игрока и ботов.
 
-```text
-exec vertexbest_probe_record
-```
+`scene.json` хранит параметры съёмки отдельно от `.dem`. Изменение параметров, запись ролей и повторение движений пока не реализованы. Если `tv_record` сообщает, что GOTV неактивен, пришлите вывод ошибки и сборки клиента/сервера: нельзя обещать полноценный таймлайн, пока не работает первая запись на целевой сборке.
 
-This removes default bots, adds one T and one CT bot, and calls `tv_record vertexbest_probe`. Play briefly, then:
+## Техническая граница
 
-```text
-exec vertexbest_probe_stop
-playdemo vertexbest_probe
-```
+GUI запускает локальный выделенный SRCDS, общается с ним по Source RCON только через loopback и проверяет Source 1 заголовок демки. Ботами пока управляет штатный ИИ. Для отключения ИИ и точного управления по тикам необходим **собственный игровой модуль** на проверенной сборке Source 1; MetaMod допустим как загрузчик, SourceMod/Bot Mimic не являются зависимостями. Скины, наклейки, аватары и нестандартные позы требуют отдельной проверки сохранения в обычной GOTV-демке. Продукт [CSChrono](https://cschrono.com/docs) работает с *уже записанными* демками **CS2**, поэтому не является решением для создания новой демки CS:GO.
 
-In demo playback, confirm you can switch between the local player's first-person POV and both bot POVs. In a terminal, check the saved file's Source 1 header and map:
-
-```sh
-python probe.py verify --project scene.json
-```
-
-The `.dem` resides inside the game's `csgo/` folder. `scene.json` is the independent scene project; this first version contains map/demo metadata, **not yet editable per-tick action tracks**. `verify` does not prove the file is GOTV or that POVs are available: those require the playback test. A header can be valid even when later demo data is corrupted.
-
-## Decision gate for stage 2
-
-Record the installed legacy build, OS, whether `tv_record` starts without `GOTV is not active`, whether playback opens, and which POVs appear. Only after this passes, test a tiny **own** server-side bot-control module against that exact build (MetaMod may load it, but SourceMod and Bot Mimic are not dependencies). If the local listen server or GOTV cannot record all POVs, investigate a local dedicated CS:GO server on the **same PC** before implementing timelines. Do not promise bot determinism, visual skins, or GOTV fidelity until tested.
-
-References: [Valve's CS:GO dedicated server guide](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive/Dedicated_Servers) and [AdvancedFX local GOTV instructions](https://github.com/advancedfx/advancedfx/wiki/How-to-record-a-GOTV-demo-on-a-local-server).
+Осталась и ручная диагностическая команда `python probe.py --help` для проверки клиента без выделенного сервера; приложение использует отдельный механизм записи через SRCDS.
