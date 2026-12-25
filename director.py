@@ -187,6 +187,11 @@ class Director:
                 else:
                     self.process.kill()
                 self.process.wait(timeout=5)
+        if sys.platform != "win32":
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         if error:
             raise RuntimeError(f"Server stopped, but demo finalization failed: {error}") from error
         return "Local server stopped"
