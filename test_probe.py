@@ -45,6 +45,12 @@ class ProbeTests(unittest.TestCase):
             prepare(self.args)
         self.assertFalse(self.project.exists())
 
+    def test_prepare_rejects_project_on_config_path(self):
+        self.args.project = self.csgo / "cfg/vertexbest_probe_record.cfg"
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            prepare(self.args)
+        self.assertFalse(self.args.project.exists())
+
     def test_verify_rejects_truncated_demo(self):
         with contextlib.redirect_stdout(io.StringIO()):
             prepare(self.args)

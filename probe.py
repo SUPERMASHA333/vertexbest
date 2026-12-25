@@ -36,6 +36,9 @@ def prepare(args):
     project = args.project.expanduser().resolve()
     if project == csgo / f"{args.demo}.dem":
         raise ValueError("Project must be separate from the demo")
+    reserved = {cfg / f"vertexbest_probe_{stage}.cfg" for stage in ("setup", "record", "stop")}
+    if project in reserved:
+        raise ValueError(f"Project path conflicts with probe config: {project}")
     files = {
         cfg / "vertexbest_probe_setup.cfg": "tv_enable 1\ntv_autorecord 0\nbot_quota 0\nbot_join_after_player 0\nmp_autoteambalance 0\nmp_limitteams 0\n",
         cfg / "vertexbest_probe_record.cfg": f"bot_kick\nbot_add_t\nbot_add_ct\ntv_record {args.demo}\n",
