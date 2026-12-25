@@ -1,6 +1,8 @@
 """Local CS:GO dedicated server lifecycle and Source RCON control."""
 
+import os
 import secrets
+import signal
 import socket
 import struct
 import subprocess
@@ -109,7 +111,8 @@ class Director:
                 "+bot_quota", "0", "+game_type", "0", "+game_mode", "0",
                 "+map", map_name]
         self.process = subprocess.Popen(args, cwd=root, stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        start_new_session=sys.platform != "win32")
         self.root, self.password, self.port, self.demo = root, password, int(port), demo_name
         self.recording = False
         self.started_at = time.monotonic()
@@ -172,11 +175,17 @@ class Director:
             self.command("quit")
             self.process.wait(timeout=5)
         except (OSError, RconError, subprocess.TimeoutExpired):
-            self.process.terminate()
+            if sys.platform != "win32":
+                os.killpg(self.process.pid, signal.SIGTERM)
+            else:
+                self.process.terminate()
             try:
                 self.process.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                self.process.kill()
+                if sys.platform != "win32":
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                else:
+                    self.process.kill()
                 self.process.wait(timeout=5)
         if error:
             raise RuntimeError(f"Server stopped, but demo finalization failed: {error}") from error
