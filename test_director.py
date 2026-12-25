@@ -1,6 +1,10 @@
 import argparse
 import contextlib
 import json
+import os
+import subprocess
+import sys
+import time
 import socketserver
 import struct
 import tempfile
@@ -104,6 +108,34 @@ class DirectorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'App ID'):
             Director().start(self.root, 'de_dust2', 'take_1', client_app_id=4465480)
         popen.assert_not_called()
+
+    @unittest.skipIf(sys.platform == 'win32', 'POSIX process groups only')
+    def test_stop_terminates_server_child_if_rcon_is_unavailable(self):
+        # A wrapper launches a child that ignores normal termination.
+        child_pid = self.root / 'child.pid'
+        wrapper = self.root / 'wrapper.py'
+        wrapper.write_text("import subprocess,sys\n"
+                           "p=subprocess.Popen([sys.executable,'-c',"
+                           "'import signal,time;signal.signal(signal.SIGTERM,signal.SIG_IGN);time.sleep(60)'])\n"
+                           "open(sys.argv[1],'w').write(str(p.pid))\n"
+                           "p.wait()\n")
+        process = subprocess.Popen([sys.executable, str(wrapper), str(child_pid)],
+                                   start_new_session=True)
+        self.addCleanup(lambda: os.killpg(process.pid, 9) if process.poll() is None else None)
+        for _ in range(100):
+            if child_pid.exists():
+                break
+            time.sleep(.01)
+        self.assertTrue(child_pid.exists())
+        controller = Director()
+        controller.process = process
+        controller.command = lambda _: (_ for _ in ()).throw(OSError('no RCON'))
+        controller.stop()
+        self.assertIsNotNone(process.poll())
+        # Child may be a zombie briefly, but must no longer execute.
+        child_stat = Path(f'/proc/{child_pid.read_text()}/stat')
+        if child_stat.exists():
+            self.assertEqual(child_stat.read_text().split()[2], 'Z')
 
     def test_project_cannot_overwrite_unrelated_json(self):
         path = self.root.parent / (self.root.name + '.json')
