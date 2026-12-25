@@ -53,6 +53,8 @@ def save_project(data):
     content = {"application": "vertexbest", "schema_version": 1, "server_root": str(root), "map": map_name, "demo": name, "client_app_id": client_app_id}
     if project.exists():
         existing = json.loads(project.read_text(encoding="utf-8"))
+        if not isinstance(existing, dict):
+            raise ValueError("Not a Vertexbest project")
         if existing.get("application") != "vertexbest" or existing.get("schema_version") != 1:
             raise ValueError("Refusing to overwrite a project not created by this app")
         content.update({k: v for k, v in existing.items() if k not in content})
@@ -83,10 +85,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            self._send(403, {"error": "Only local app requests are allowed"})
+            return
         if urlparse(self.path).path == "/":
             raw = UI.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -118,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "/api/load":
                     path = Path(data["project_path"]).expanduser().resolve()
                     project = json.loads(path.read_text(encoding="utf-8"))
+                    if not isinstance(project, dict):
+                        raise ValueError("Not a Vertexbest project")
                     if project.get("application") != "vertexbest" or project.get("schema_version") != 1:
                         raise ValueError("Not a Vertexbest project")
                     response = {"project": project}
@@ -131,8 +140,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == "/api/stop-record":
                     response = {"message": self.director.stop_record()}
                 elif action == "/api/verify":
-                    project = save_project(data)
-                    response = {"demo": demo_info(project)}
+                    response = {"demo": demo_info(data)}
                 elif action == "/api/stop":
                     response = {"message": self.director.stop()}
                 else:
