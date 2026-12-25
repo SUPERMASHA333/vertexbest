@@ -51,6 +51,17 @@ class ProbeTests(unittest.TestCase):
             prepare(self.args)
         self.assertFalse(self.args.project.exists())
 
+    def test_verify_rejects_nonfinite_duration(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            prepare(self.args)
+        pad = lambda s: s.ljust(260, b"\0")
+        for seconds in (float("nan"), float("inf")):
+            header = HEADER.pack(b"HL2DEMO\0", 4, 13700, pad(b"server"), pad(b"player"),
+                                 pad(b"de_dust2"), pad(b"csgo"), seconds, 640, 640, 4)
+            (self.csgo / "vertexbest_probe.dem").write_bytes(header + b"payload")
+            with self.assertRaisesRegex(ValueError, "invalid playback"):
+                verify(argparse.Namespace(project=self.project))
+
     def test_verify_rejects_truncated_demo(self):
         with contextlib.redirect_stdout(io.StringIO()):
             prepare(self.args)

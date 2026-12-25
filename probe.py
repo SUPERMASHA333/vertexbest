@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import re
 import struct
 import sys
@@ -79,7 +80,7 @@ def verify(args):
     magic, demo_protocol, network_protocol, server, client, map_name, game, seconds, ticks, frames, signon = HEADER.unpack(data)
     if magic != b"HL2DEMO\0":
         raise ValueError(f"Not a Source 1 demo: {path}")
-    if ticks <= 0 or frames <= 0 or seconds <= 0 or signon <= 0:
+    if ticks <= 0 or frames <= 0 or not math.isfinite(seconds) or seconds <= 0 or signon <= 0:
         raise ValueError(f"Demo has incomplete/invalid playback metadata: {path}")
     if decode_field(map_name) != expected_map or decode_field(game) != "csgo":
         raise ValueError(f"Demo does not match project (map/game): {path}")
