@@ -110,7 +110,13 @@ class Director:
                 "+tv_enable", "1", "+tv_delay", "0", "+tv_maxclients", "0",
                 "+bot_quota", "0", "+game_type", "0", "+game_mode", "0",
                 "+map", map_name]
-        self.process = subprocess.Popen(args, cwd=root, stdin=subprocess.DEVNULL,
+        env = os.environ.copy()
+        if sys.platform == "linux" and (root / "bin" / "libgcc_s.so.1").exists():
+            for library in ("/lib32/libgcc_s.so.1", "/usr/lib/i386-linux-gnu/libgcc_s.so.1"):
+                if Path(library).is_file():
+                    env["LD_PRELOAD"] = library + (" " + env["LD_PRELOAD"] if env.get("LD_PRELOAD") else "")
+                    break
+        self.process = subprocess.Popen(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         start_new_session=sys.platform != "win32")
         self.root, self.password, self.port, self.demo = root, password, int(port), demo_name
