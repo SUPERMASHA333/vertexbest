@@ -79,6 +79,8 @@ class DirectorTests(unittest.TestCase):
         controller.start(self.root, 'de_dust2', 'take_1')
         args = popen.call_args.args[0]
         self.assertLess(args.index('+tv_enable'), args.index('+map'))
+        if sys.platform != 'win32':
+            self.assertIn('-norestart', args)
         self.assertIn('127.0.0.1', args)
         (self.root / 'csgo' / 'take_1.dem').write_bytes(b'old')
         with self.assertRaises(FileExistsError):

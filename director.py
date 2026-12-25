@@ -110,6 +110,8 @@ class Director:
                 "+tv_enable", "1", "+tv_delay", "0", "+tv_maxclients", "0",
                 "+bot_quota", "0", "+game_type", "0", "+game_mode", "0",
                 "+map", map_name]
+        if sys.platform != "win32":
+            args.insert(1, "-norestart")
         env = os.environ.copy()
         if sys.platform == "linux" and (root / "bin" / "libgcc_s.so.1").exists():
             for library in ("/lib32/libgcc_s.so.1", "/usr/lib/i386-linux-gnu/libgcc_s.so.1"):
