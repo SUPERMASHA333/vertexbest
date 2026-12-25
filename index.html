@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertexbest — режиссёр сцен CS:GO</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,Arial,sans-serif;background:#0c1019;color:#e8edfa}*{box-sizing:border-box}
+body{margin:0 auto;max-width:1050px;padding:32px 24px}h1{font-size:32px;margin:0}h2{font-size:19px;margin:0 0 16px}
+p{line-height:1.55;color:#aebbd0}header{margin:0 0 26px}.accent{color:#77daca}.badge{background:#1e3040;color:#9ee4d3;border-radius:20px;padding:6px 12px;font-size:12px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{background:#171e2c;border:1px solid #2a3445;border-radius:14px;padding:22px;margin-bottom:18px}
+label{display:block;color:#b8c6d9;font-size:13px;margin:13px 0}input,select{display:block;width:100%;padding:12px;margin-top:6px;background:#0c1420;color:white;border:1px solid #39465b;border-radius:8px;font-size:14px}
+button{background:#2a394d;color:#f1f7ff;border:1px solid #485b72;border-radius:8px;padding:11px 15px;margin:5px 6px 5px 0;cursor:pointer;font-weight:600}
+button.primary{background:#208977;border-color:#32bba3}button:disabled{opacity:.4;cursor:wait}button:hover:not(:disabled){filter:brightness(1.2)}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;min-height:108px;max-height:280px;overflow:auto;background:#0b1420;padding:16px;border-radius:8px;font:13px/1.55 ui-monospace,monospace;color:#b2e3d4}
+.small{font-size:13px}code{background:#253248;padding:2px 5px;border-radius:4px;color:#d2e6ff}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+</style>
+<header><span class="badge">Локальное приложение · оригинальная CS:GO / Source 1</span><h1>Режиссёр сцен <span class="accent">Vertexbest</span></h1><p>Создай новую постановочную GOTV-демку на локальном сервере. Исходный матч без записи не восстановить.</p></header>
+<div class="layout"><section class="card"><h2>1. Настройка проекта</h2>
+<label>Папка выделенного сервера CS:GO (с <code>srcds.exe</code> / <code>srcds_run</code>)<input id="root" placeholder="Путь к CS:GO Dedicated Server"></label>
+<label>Файл проекта вне папки игры (.json)<input id="project" placeholder="Путь к scene.json"></label>
+<label>Версия клиента<select id="client_app_id"><option value="730">Steam 730 — ветка csgo_legacy</option><option value="4465480">Steam 4465480 — отдельная CS:GO</option></select></label>
+<label>Карта<input id="map" value="de_dust2"></label><label>Имя новой демки<input id="demo" value="vertexbest_scene"></label>
+<button onclick="act('load')">Открыть проект</button><button onclick="act('save')">Сохранить проект</button><button class="primary" onclick="act('start')">Запустить локальный сервер</button>
+<p class="small">Нужны оригинальная CS:GO и локально установленный CS:GO Dedicated Server (SteamCMD app 740); CS2 не подходит. Сборку сервера и клиента нужно сверить.</p></section>
+<section class="card"><h2>2. Матч и GOTV</h2><p id="status">Сервер не запущен</p>
+<button onclick="launchGame()">Открыть CS:GO через Steam</button><p class="small">В оригинальной игре открой консоль и введи <code>connect 127.0.0.1:27015</code>. Вступи в команду.</p>
+<button class="primary" onclick="act('record')">Добавить 2 ботов и начать запись</button><button onclick="act('stop-record')">Остановить запись</button><button onclick="act('verify')">Проверить .dem</button><button onclick="act('stop')">Остановить сервер</button>
+<p class="small">Файл создаётся в папке сервера <code>csgo/</code>. Открой его через <code>playdemo vertexbest_scene</code> в оригинальной CS:GO и вручную проверь POV игрока и ботов.</p></section></div>
+<section class="card"><h2>Состояние и ошибки</h2><div id="log" role="status" aria-live="polite">Готово к настройке.</div></section>
+<section class="card"><h2>Что ещё не реализовано</h2><p>Это рабочая оболочка записи новой GOTV-демки, а не законченный редактор сцен. Покадровое отключение ИИ ботов, запись ролей, таймлайн, позы и инвентарь требуют собственного игрового модуля, проверенного на конкретной сборке. Параметры, которые GOTV не хранит, нельзя обещать как часть .dem.</p></section>
+<script>
+const ids=['root','project','map','demo','client_app_id'];
+for(const id of ids){const saved=localStorage.getItem('vertexbest_'+id);if(saved)document.getElementById(id).value=saved;}
+const log=message=>{document.getElementById('log').textContent=new Date().toLocaleTimeString()+'  '+message+'\n'+document.getElementById('log').textContent};
+const values=()=>{const data={};for(const id of ids)data[({root:'server_root',project:'project_path',map:'map',demo:'demo',client_app_id:'client_app_id'})[id]]=document.getElementById(id).value.trim();return data};
+const remember=()=>{for(const id of ids)localStorage.setItem('vertexbest_'+id,document.getElementById(id).value)};
+async function act(action){const buttons=document.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values())});const data=await res.json();if(!res.ok)throw Error(data.error);if(action==='load'){const p=data.project;for(const [id,key] of Object.entries({root:'server_root',map:'map',demo:'demo',client_app_id:'client_app_id'}))document.getElementById(id).value=p[key];}if(action==='load'||action==='save'||action==='start')remember();log(JSON.stringify(data,null,2));}catch(e){log('ОШИБКА: '+e.message)}finally{buttons.forEach(b=>b.disabled=false);status()}}
+async function status(){try{const r=await fetch('/api/status');const s=await r.json();document.getElementById('status').textContent=s.running?(s.ready?'Сервер готов':'Сервер загружается: '+s.status)+(s.recording?' · ИДЁТ ЗАПИСЬ':''):'Сервер не запущен';}catch(e){document.getElementById('status').textContent='Приложение недоступно'}}
+function launchGame(){const id=document.getElementById('client_app_id').value;window.location.href='steam://run/'+id;log('Открытие Steam app '+id+'. Для 730 должна быть выбрана ветка csgo_legacy, не CS2.')}
+status();setInterval(status,4000);
+</script></html>
