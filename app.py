@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import signal
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -162,6 +163,12 @@ def main():
     url = f"http://127.0.0.1:{server.server_port}"
     print(f"Director running at {url} (local only). Ctrl+C to close.", flush=True)
     webbrowser.open(url)
+    def shutdown_signal(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, shutdown_signal)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, shutdown_signal)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
